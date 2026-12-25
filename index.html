@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peta Verifikasi PTSL - Trimulyo</title>
+  <title>Peta Verifikasi PTSL</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
     html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; font-family: sans-serif; }
@@ -35,23 +35,23 @@
     }
     .layer-panel {
       display: none; position: absolute; top: 58px; right: 10px; z-index: 1001;
-      width: 265px; max-width: calc(100vw - 24px); max-height: 72vh;
-      overflow-y: auto; background: rgba(255,255,255,0.97);
+      width: 275px; max-width: calc(100vw - 24px); max-height: 76vh;
+      overflow: hidden; background: rgba(255,255,255,0.97);
       border-radius: 8px; box-shadow: 0 3px 12px rgba(0,0,0,0.32);
-      font-size: 12.5px; color: #222;
+      font-size: 12.5px; color: #222; flex-direction: column;
     }
-    .layer-panel.open { display: block; }
+    .layer-panel.open { display: flex; }
     .lp-header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 8px 11px; border-bottom: 1px solid #e0e0e0;
-      font-weight: bold; font-size: 13px; background: #f8f9fa;
-      position: sticky; top: 0; z-index: 2;
+      font-weight: bold; font-size: 13px; background: #f8f9fa; flex-shrink: 0;
     }
     .lp-close {
       background: none; border: none; font-size: 16px; color: #555;
       cursor: pointer; padding: 0 4px; line-height: 1;
     }
-    .lp-section { padding: 8px 11px; border-bottom: 1px solid #ececec; }
+    .lp-section { padding: 8px 11px; border-bottom: 1px solid #ececec; flex-shrink: 0; }
+    .lp-section.lp-grow { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
     .lp-section:last-child { border-bottom: none; }
     .lp-sec-head {
       display: flex; align-items: center; justify-content: space-between;
@@ -63,24 +63,45 @@
       background: none; border: none; color: #1a73e8; font-size: 11px;
       cursor: pointer; padding: 0; font-weight: bold; text-transform: none;
     }
-    .lp-row {
-      display: flex; align-items: center; gap: 7px; padding: 4px 2px;
-      cursor: pointer; user-select: none; line-height: 1.3;
+    .lp-select {
+      width: 100%; padding: 6px 8px; font-size: 12.5px;
+      border: 1px solid #ccc; border-radius: 5px; background: #fff; outline: none;
     }
-    .lp-row:hover { background: #f3f6fb; border-radius: 4px; }
-    .lp-row input { margin: 0; cursor: pointer; flex-shrink: 0; accent-color: #1a73e8; }
+    .lp-filter {
+      width: 100%; box-sizing: border-box; padding: 5px 8px; font-size: 12px;
+      border: 1px solid #d0d7de; border-radius: 5px; margin-bottom: 6px; outline: none;
+    }
+    .lp-scroll {
+      max-height: 36vh; overflow-y: auto; padding-right: 2px;
+    }
+    .lp-row {
+      display: flex; align-items: center; gap: 5px; padding: 3px 2px;
+      line-height: 1.3; border-radius: 4px;
+    }
+    .lp-row:hover { background: #f3f6fb; }
+    .lp-row.hidden { display: none; }
+    .lp-label {
+      display: flex; align-items: center; gap: 7px; flex: 1;
+      cursor: pointer; user-select: none; min-width: 0;
+    }
+    .lp-label input { margin: 0; cursor: pointer; flex-shrink: 0; accent-color: #1a73e8; }
     .lp-name { flex: 1; word-break: break-word; }
     .lp-badge {
       font-size: 10px; color: #555; background: #eef1f4;
       padding: 1px 5px; border-radius: 10px; flex-shrink: 0;
     }
     .lp-badge.err { background: #fdecea; color: #c62828; }
+    .lp-zoom {
+      background: #f1f5f9; border: 1px solid #d0d7de; border-radius: 4px;
+      font-size: 11px; padding: 2px 5px; cursor: pointer; flex-shrink: 0; line-height: 1.1;
+    }
+    .lp-zoom:hover { background: #e2e8f0; }
 
     /* Status Bar / Loading */
     #statusBar {
       position: absolute; bottom: 68px; left: 12px; z-index: 1000;
-      background: rgba(0,0,0,0.78); color: #fff; font-size: 12px;
-      padding: 6px 10px; border-radius: 5px; max-width: 72%;
+      background: rgba(0,0,0,0.8); color: #fff; font-size: 12px;
+      padding: 6px 10px; border-radius: 5px; max-width: 74%;
       pointer-events: none;
     }
 
@@ -167,14 +188,15 @@
   </div>
   <div class="lp-section">
     <div class="lp-sec-head"><span>Peta Dasar</span></div>
-    <div id="lpBasemaps"></div>
+    <select id="lpBasemapSelect" class="lp-select" onchange="gantiBasemap(this.value)"></select>
   </div>
-  <div class="lp-section">
+  <div class="lp-section lp-grow">
     <div class="lp-sec-head">
-      <span>Layer Bidang (GeoJSON)</span>
+      <span id="lpGeojsonTitle">Layer Bidang</span>
       <span id="lpBulkActions" class="lp-actions"></span>
     </div>
-    <div id="lpGeojsons"></div>
+    <input type="text" id="lpFilterInput" class="lp-filter" placeholder="Saring nama dusun / PBT..." oninput="saringDaftarLayer(this.value)" style="display:none" />
+    <div id="lpGeojsons" class="lp-scroll"></div>
   </div>
   <div class="lp-section">
     <div class="lp-sec-head"><span>Batas &amp; Tampilan</span></div>
@@ -182,7 +204,7 @@
   </div>
 </div>
 
-<div id="statusBar">Memuat data bidang...</div>
+<div id="statusBar">Memuat daftar layer...</div>
 
 <div class="legend-wrap">
   <div id="legendPanel" class="legend-panel"></div>
@@ -195,17 +217,16 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
   // =========================================================================
-  // PENGATURAN DAFTAR FILE GEOJSON (EDIT SESUAI NAMA DUSUN / PBT / BLOK)
-  // - nama  : Nama bebas yang tampil di menu layer & popup
-  // - file  : Nama file .geojson di GitHub (huruf besar/kecil harus persis!)
-  // - aktif : true = langsung tampil saat dibuka, false = mati saat awal
+  // PENGATURAN OTOMATIS (TIDAK PERLU DIEDIT SETIAP UPLOAD FILE GEOJSON!)
+  // - AUTO_SCAN_GITHUB = true -> Otomatis baca SEMUA file *.geojson di repo
+  //   GitHub Pages. Nama file langsung menjadi nama layer di menu centang!
+  // - DAFTAR_MANUAL (opsional): Isi hanya jika ingin menimpa nama/status awal
+  //   file tertentu, atau jika hosting di luar GitHub Pages.
   // =========================================================================
-  const DAFTAR_GEOJSON = [
-    { nama: 'Bidang Utama', file: 'bidang.geojson', aktif: true },
-    // Contoh tambahan (hapus tanda // di depan baris jika file sudah di-upload):
-    // { nama: 'Dusun 1 Trimulyo', file: 'dusun1.geojson', aktif: true },
-    // { nama: 'Dusun 2 Trimulyo', file: 'dusun2.geojson', aktif: true },
-    // { nama: 'PBT 01 / KW123',   file: 'pbt01.geojson',  aktif: false },
+  const AUTO_SCAN_GITHUB = true;
+  const DAFTAR_MANUAL = [
+    // Opsional contoh override:
+    // { file: 'bidang.geojson', nama: 'Bidang Utama', aktif: true },
   ];
 
   // OPSIONAL: Isi URL XYZ Tiles Foto Drone di sini jika sudah di-upload
@@ -228,14 +249,13 @@
   const rendererBatas  = L.canvas({ padding: 0.5, pane: 'paneBatas' });
   const rendererBidang = L.canvas({ padding: 0.5, pane: 'paneBidang' });
 
-  // Cegah klik/scroll di panel layer & pencarian menembus ke peta
   ['layerPanel', 'layerBtn'].forEach(id => {
     const el = document.getElementById(id);
     L.DomEvent.disableClickPropagation(el);
     L.DomEvent.disableScrollPropagation(el);
   });
 
-  // 2. Custom TileLayer Bing Maps (QuadKey, ringan tanpa plugin eksternal)
+  // 2. Custom TileLayer Bing Maps (QuadKey)
   const BingLayer = L.TileLayer.extend({
     getTileUrl: function (coords) {
       let q = '';
@@ -250,7 +270,7 @@
     }
   });
 
-  // 3. Peta Dasar (Google & Bing: Dengan Label vs Polos + OSM)
+  // 3. Peta Dasar (Bebas Blokir 403: Google Satelit/Jalan & Bing Satelit)
   const basemapList = [
     {
       id: 'g_hyb', nama: 'Google Satelit + Label',
@@ -277,16 +297,15 @@
       })
     },
     {
-      id: 'osm', nama: 'Peta Jalan (OSM)',
-      layer: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 21, maxNativeZoom: 19, attribution: 'OSM'
+      id: 'g_road', nama: 'Peta Jalan (Google Maps)',
+      layer: L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 21, maxNativeZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: 'Google'
       })
     }
   ];
   let basemapAktif = basemapList[0];
   basemapAktif.layer.addTo(map);
 
-  // Layer Batas Luar, Label, & Opsional Foto Drone
   const batasGroup = L.layerGroup().addTo(map);
   const labelLayer = L.layerGroup().addTo(map);
   let tampilBatas = true;
@@ -325,6 +344,10 @@
     return String(str).replace(/[&<>"']/g, m => ({
       '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
     }[m]));
+  }
+
+  function rapikanNamaFile(filename) {
+    return filename.replace(/\.geojson$/i, '').replace(/_/g, ' ').trim();
   }
 
   function aciToHex(aci) {
@@ -368,7 +391,6 @@
     return nama || nub || '';
   }
 
-  // Deteksi poligon batas luar (Desa/Hutan/HGU) agar TIDAK menutup klik bidang
   function isBatasLuar(feature) {
     const p = feature.properties || {};
     const gtype = feature.geometry ? feature.geometry.type : '';
@@ -434,18 +456,10 @@
   };
 
   const labelKolom = {
-    nama: 'Pemilik',
-    nib: 'NIB / NUB',
-    nub: 'NUB',
-    luas: 'Luas',
-    luas_cad_m2: 'Luas Peta (m²)',
-    keliling_m: 'Keliling (m)',
-    hak: 'No. Hak',
-    su: 'No. SU',
-    nop: 'NOP',
-    teks_lain: 'Keterangan',
-    text: 'Teks',
-    layer: 'Layer'
+    nama: 'Pemilik', nib: 'NIB / NUB', nub: 'NUB', luas: 'Luas',
+    luas_cad_m2: 'Luas Peta (m²)', keliling_m: 'Keliling (m)',
+    hak: 'No. Hak', su: 'No. SU', nop: 'NOP',
+    teks_lain: 'Keterangan', text: 'Teks', layer: 'Layer'
   };
   const kolomHidden = new Set(['warna_hex', 'color', 'entity', 'handle', 'closed', 'height', 'rotation', 'style', 'radius']);
 
@@ -455,7 +469,6 @@
     return null;
   }
 
-  // Hitung BBox [minLng, minLat, maxLng, maxLat] untuk deteksi klik cepat (O(1) prefilter)
   function hitungBBoxGeom(geom) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     function scan(c) {
@@ -472,7 +485,6 @@
     return [minX, minY, maxX, maxY];
   }
 
-  // Point-in-Ring (Ray Casting) + Dukungan Lubang Poligon
   function titikDiRing(lng, lat, ring) {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -498,16 +510,13 @@
     const lenSq = dx * dx + dy * dy;
     let t = lenSq === 0 ? 0 : ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
     t = Math.max(0, Math.min(1, t));
-    const px = a.x + t * dx, py = a.y + t * dy;
-    return Math.hypot(p.x - px, p.y - py);
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
   }
 
   function cekKlikKenaFitur(item, latlng, clickPx) {
     const geom = item.feature.geometry;
     if (!geom || !geom.coordinates) return false;
-    const gtype = geom.type;
-    const lng = latlng.lng, lat = latlng.lat;
-    const bb = item.bbox;
+    const gtype = geom.type, lng = latlng.lng, lat = latlng.lat, bb = item.bbox;
 
     if (gtype === 'Polygon') {
       if (lng < bb[0] || lng > bb[2] || lat < bb[1] || lat > bb[3]) return false;
@@ -540,80 +549,149 @@
     return false;
   }
 
-  // 5. State Multi-GeoJSON & Render Panel Layer
-  const sumberLayers = DAFTAR_GEOJSON.map((cfg, idx) => ({
-    id: idx,
-    nama: cfg.nama || cfg.file,
-    file: cfg.file,
-    aktif: cfg.aktif !== false,
-    group: L.layerGroup(),
-    fiturCount: 0,
-    batasCount: 0,
-    error: false,
-    bounds: null,
-    legendMap: new Map()
-  }));
+  // 5. Auto-Scan File .geojson di Repositori GitHub Pages
+  async function temukanDaftarGeoJSON() {
+    const overrideMap = new Map();
+    DAFTAR_MANUAL.forEach(item => {
+      if (item && item.file) overrideMap.set(item.file.toLowerCase(), item);
+    });
 
-  const batasLegendMap = new Map();
-  const daftarFitur = []; // Semua fitur bidang dari seluruh GeoJSON
+    const host = window.location.hostname || '';
+    const isGitHubPages = host.endsWith('.github.io');
 
-  function bangunPanelLayer() {
-    // A. Peta Dasar
-    const bmEl = document.getElementById('lpBasemaps');
-    bmEl.innerHTML = basemapList.map(bm => `
-      <label class="lp-row">
-        <input type="radio" name="basemap" value="${bm.id}" ${bm.id === basemapAktif.id ? 'checked' : ''} onchange="gantiBasemap('${bm.id}')">
-        <span class="lp-name">${escHtml(bm.nama)}</span>
-      </label>
-    `).join('');
+    if (AUTO_SCAN_GITHUB && isGitHubPages) {
+      const owner = host.split('.')[0];
+      const segs  = window.location.pathname.split('/').filter(Boolean);
+      const repo  = segs.length > 0 ? segs[0] : `${owner}.github.io`;
+      const cacheKey = `gj_list_${owner}_${repo}`;
 
-    // B. Tombol Semua / Matikan (tampil jika > 1 GeoJSON)
-    const bulkEl = document.getElementById('lpBulkActions');
-    if (sumberLayers.length > 1) {
-      bulkEl.innerHTML = `
-        <button onclick="aturSemuaGeoJSON(true)">Semua</button>
-        <button onclick="aturSemuaGeoJSON(false)">Matikan</button>
-      `;
-    } else {
-      bulkEl.innerHTML = '';
+      // Set judul halaman otomatis dari nama repo (misal peta-trimulyo -> Peta Trimulyo)
+      if (segs.length > 0) {
+        const namaRepo = repo.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        document.title = `Verifikasi PTSL - ${namaRepo}`;
+      }
+
+      let files = null;
+      try {
+        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/`;
+        const res = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github.v3+json' } });
+        if (!res.ok) throw new Error(`API ${res.status}`);
+        const items = await res.json();
+        if (Array.isArray(items)) {
+          files = items
+            .filter(it => it.type === 'file' && /\.geojson$/i.test(it.name))
+            .map(it => it.name)
+            .sort((a, b) => a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' }));
+          try { localStorage.setItem(cacheKey, JSON.stringify(files)); } catch (e) {}
+        }
+      } catch (e) {
+        // Jika API GitHub sementara kena limit, gunakan daftar tersimpan di HP
+        try {
+          const cached = localStorage.getItem(cacheKey);
+          if (cached) files = JSON.parse(cached);
+        } catch (err) {}
+      }
+
+      if (files && files.length > 0) {
+        return files.map(fname => {
+          const ov = overrideMap.get(fname.toLowerCase());
+          return {
+            file: fname,
+            nama: ov && ov.nama ? ov.nama : rapikanNamaFile(fname),
+            aktif: ov && ov.aktif !== undefined ? ov.aktif : true
+          };
+        });
+      }
     }
 
-    // C. Daftar Layer GeoJSON Custom
+    if (DAFTAR_MANUAL.length > 0) {
+      return DAFTAR_MANUAL.map(it => ({
+        file: it.file,
+        nama: it.nama || rapikanNamaFile(it.file),
+        aktif: it.aktif !== false
+      }));
+    }
+
+    return [{ file: 'bidang.geojson', nama: 'Bidang Utama', aktif: true }];
+  }
+
+  // 6. State Layer & UI Panel Layer
+  let sumberLayers = [];
+  const batasLegendMap = new Map();
+  const daftarFitur = [];
+
+  function bangunPanelLayer() {
+    // A. Dropdown Peta Dasar (1 baris ringkas)
+    const sel = document.getElementById('lpBasemapSelect');
+    sel.innerHTML = basemapList.map(bm =>
+      `<option value="${bm.id}" ${bm.id === basemapAktif.id ? 'selected' : ''}>${escHtml(bm.nama)}</option>`
+    ).join('');
+
+    // B. Header, Filter (muncul otomatis jika > 5 file), & Tombol Cepat GeoJSON
+    document.getElementById('lpGeojsonTitle').textContent = `Layer Bidang (${sumberLayers.length})`;
+    const bulkEl = document.getElementById('lpBulkActions');
+    bulkEl.innerHTML = sumberLayers.length > 1
+      ? `<button onclick="aturSemuaGeoJSON(true)">Semua</button><button onclick="aturSemuaGeoJSON(false)">Matikan</button>`
+      : '';
+
+    const filterEl = document.getElementById('lpFilterInput');
+    filterEl.style.display = sumberLayers.length > 5 ? 'block' : 'none';
+
     const gjEl = document.getElementById('lpGeojsons');
     gjEl.innerHTML = sumberLayers.map(s => {
       const badge = s.error
         ? '<span class="lp-badge err">Gagal</span>'
         : `<span class="lp-badge">${s.fiturCount}</span>`;
+      const btnZoom = (!s.error && s.bounds)
+        ? `<button class="lp-zoom" onclick="zoomKeLayer(${s.id})" title="Zoom ke ${escHtml(s.nama)}">🎯</button>`
+        : '';
       return `
-        <label class="lp-row">
-          <input type="checkbox" id="chk_gj_${s.id}" ${s.aktif && !s.error ? 'checked' : ''} ${s.error ? 'disabled' : ''} onchange="toggleGeoJSON(${s.id}, this.checked)">
-          <span class="lp-name">${escHtml(s.nama)}</span>
+        <div class="lp-row" data-search="${escHtml(s.nama.toLowerCase())}">
+          <label class="lp-label">
+            <input type="checkbox" id="chk_gj_${s.id}" ${s.aktif && !s.error ? 'checked' : ''} ${s.error ? 'disabled' : ''} onchange="toggleGeoJSON(${s.id}, this.checked)">
+            <span class="lp-name">${escHtml(s.nama)}</span>
+          </label>
           ${badge}
-        </label>
+          ${btnZoom}
+        </div>
       `;
     }).join('');
 
-    // D. Batas & Tampilan
+    // C. Batas & Tampilan
     const ovEl = document.getElementById('lpOverlays');
     let ovHtml = `
-      <label class="lp-row">
-        <input type="checkbox" id="chk_batas" ${tampilBatas ? 'checked' : ''} onchange="toggleBatas(this.checked)">
-        <span class="lp-name">Batas Luar (Desa/Hutan/HGU)</span>
-      </label>
-      <label class="lp-row">
-        <input type="checkbox" id="chk_label" ${tampilLabel ? 'checked' : ''} onchange="toggleLabel(this.checked)">
-        <span class="lp-name">Label Nama / NIB</span>
-      </label>
+      <div class="lp-row">
+        <label class="lp-label">
+          <input type="checkbox" id="chk_batas" ${tampilBatas ? 'checked' : ''} onchange="toggleBatas(this.checked)">
+          <span class="lp-name">Batas Luar (Desa/Hutan/HGU)</span>
+        </label>
+      </div>
+      <div class="lp-row">
+        <label class="lp-label">
+          <input type="checkbox" id="chk_label" ${tampilLabel ? 'checked' : ''} onchange="toggleLabel(this.checked)">
+          <span class="lp-name">Label Nama / NIB</span>
+        </label>
+      </div>
     `;
     if (droneLayer) {
       ovHtml += `
-        <label class="lp-row">
-          <input type="checkbox" id="chk_drone" ${map.hasLayer(droneLayer) ? 'checked' : ''} onchange="toggleDrone(this.checked)">
-          <span class="lp-name">Foto Drone (Orthophoto)</span>
-        </label>
+        <div class="lp-row">
+          <label class="lp-label">
+            <input type="checkbox" id="chk_drone" ${map.hasLayer(droneLayer) ? 'checked' : ''} onchange="toggleDrone(this.checked)">
+            <span class="lp-name">Foto Drone (Orthophoto)</span>
+          </label>
+        </div>
       `;
     }
     ovEl.innerHTML = ovHtml;
+  }
+
+  function saringDaftarLayer(kata) {
+    const q = kata.trim().toLowerCase();
+    document.querySelectorAll('#lpGeojsons .lp-row').forEach(row => {
+      const cocok = !q || (row.dataset.search || '').includes(q);
+      row.classList.toggle('hidden', !cocok);
+    });
   }
 
   function gantiBasemap(id) {
@@ -638,6 +716,14 @@
     }
     renderLabelLayar();
     renderLegenda();
+  }
+
+  function zoomKeLayer(idx) {
+    const s = sumberLayers[idx];
+    if (!s || s.error || !s.bounds) return;
+    if (!s.aktif) toggleGeoJSON(idx, true);
+    map.fitBounds(s.bounds, { maxZoom: 18 });
+    tutupLayerPanel();
   }
 
   function aturSemuaGeoJSON(aktif) {
@@ -710,9 +796,32 @@
     panel.innerHTML = html;
   }
 
-  // 6. Muat Semua File GeoJSON Secara Paralel (Satu Gagal Tidak Merusak yang Lain)
+  // 7. Muat Semua File GeoJSON
   async function muatSemuaGeoJSON() {
+    const daftarCfg = await temukanDaftarGeoJSON();
+    sumberLayers = daftarCfg.map((cfg, idx) => ({
+      id: idx,
+      nama: cfg.nama,
+      file: cfg.file,
+      aktif: cfg.aktif !== false,
+      group: L.layerGroup(),
+      fiturCount: 0,
+      batasCount: 0,
+      error: false,
+      bounds: null,
+      legendMap: new Map()
+    }));
+
     bangunPanelLayer();
+
+    if (window.location.protocol === 'file:') {
+      sumberLayers.forEach(s => { s.error = true; s.aktif = false; });
+      bangunPanelLayer();
+      renderLegenda();
+      setStatus('Dibuka langsung dari folder (file://). Upload ke GitHub Pages agar semua GeoJSON otomatis terbaca.');
+      return;
+    }
+
     setStatus(`Memuat ${sumberLayers.length} layer GeoJSON...`);
 
     const gabunganBoundsAktif = L.latLngBounds([]);
@@ -721,7 +830,8 @@
 
     await Promise.all(sumberLayers.map(async (s) => {
       try {
-        const res = await fetch(s.file, { cache: 'no-cache' });
+        const urlFile = encodeURIComponent(s.file).replace(/%2F/g, '/');
+        const res = await fetch(urlFile, { cache: 'no-cache' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
@@ -822,14 +932,14 @@
     renderLabelLayar();
 
     if (gagalList.length > 0) {
-      setStatus(`Dimuat ${totalBidang} bidang. Belum ditemukan: ${gagalList.join(', ')}`, 6000);
+      setStatus(`Dimuat ${totalBidang} bidang. Gagal: ${gagalList.join(', ')}`, 6000);
     } else {
-      setStatus(`Selesai memuat ${totalBidang} bidang & ${totalBatas} batas luar.`, 3500);
+      setStatus(`Selesai memuat ${sumberLayers.length} layer (${totalBidang} bidang & ${totalBatas} batas).`, 3500);
     }
   }
   muatSemuaGeoJSON();
 
-  // 7. Sorot Bidang & Popup Multi-Halaman (Tumpang Tindih)
+  // 8. Sorot Bidang & Popup Multi-Halaman (Tumpang Tindih)
   let sorotItem = null;
   let popupAktif = null;
   let popupState = { hits: [], index: 0, latlng: null };
@@ -854,7 +964,6 @@
     const props = item.feature.properties || {};
     let html = '';
 
-    // Tampilkan navigasi halaman jika ada >= 2 bidang tumpang tindih di titik klik
     if (hits.length > 1) {
       html += `
         <div class="popup-pager">
@@ -865,7 +974,6 @@
       `;
     }
 
-    // Badge sumber GeoJSON (sangat berguna saat > 1 dusun/PBT)
     if (sumberLayers.length > 1 || hits.length > 1) {
       html += `<div class="popup-source">📂 ${escHtml(item.sumberNama)}</div>`;
     }
@@ -900,7 +1008,6 @@
       .setLatLng(latlng)
       .setContent(buatHtmlPopup(hits, 0))
       .openOn(map);
-    // Sorot setelah openOn agar tidak ikut ter-reset oleh popupclose popup sebelumnya
     setSorot(hits[0]);
   }
 
@@ -917,7 +1024,6 @@
     popupAktif = null;
   });
 
-  // Klik Peta: Deteksi Semua Bidang Aktif di Titik Klik (Termasuk Tumpang Tindih)
   map.on('click', (e) => {
     tutupLayerPanel();
     const clickPx = map.latLngToContainerPoint(e.latlng);
@@ -926,9 +1032,7 @@
     for (let i = 0; i < daftarFitur.length; i++) {
       const item = daftarFitur[i];
       if (!sumberLayers[item.sumberId].aktif) continue;
-      if (cekKlikKenaFitur(item, e.latlng, clickPx)) {
-        hits.push(item);
-      }
+      if (cekKlikKenaFitur(item, e.latlng, clickPx)) hits.push(item);
     }
 
     if (hits.length === 0) {
@@ -936,12 +1040,11 @@
       return;
     }
 
-    // Urutkan dari luas terkecil agar bidang utama muncul lebih dulu, lalu bidang tumpang tindihnya
     hits.sort((a, b) => a.luasSort - b.luasSort);
     bukaPopupDaftar(hits, e.latlng);
   });
 
-  // 8. Viewport Culling Label (Zoom >= 17, maks 120 label, hanya untuk GeoJSON yang aktif)
+  // 9. Viewport Culling Label (Zoom >= 17, maks 120 label)
   function renderLabelLayar() {
     labelLayer.clearLayers();
     if (!tampilLabel || map.getZoom() < 17) return;
@@ -967,7 +1070,7 @@
   }
   map.on('moveend zoomend', renderLabelLayar);
 
-  // 9. Pencarian Multi-Hasil (Otomatis nyalakan layer GeoJSON jika hasil ada di layer nonaktif)
+  // 10. Pencarian Multi-Hasil
   let kataTerakhir = '';
   let hasilCari = [];
   let indeksCari = 0;
@@ -994,7 +1097,6 @@
     const target = hasilCari[indeksCari];
     countEl.textContent = `${indeksCari + 1}/${hasilCari.length}`;
 
-    // Jika bidang yang dicari berada di layer GeoJSON yang sedang dimatikan, nyalakan otomatis
     if (!sumberLayers[target.sumberId].aktif) {
       toggleGeoJSON(target.sumberId, true);
     }
@@ -1012,7 +1114,7 @@
     if (e.key === 'Enter') cariBidang();
   });
 
-  // 10. GPS Lokasi Saya + Lingkaran Akurasi
+  // 11. GPS Lokasi Saya + Lingkaran Akurasi
   let markerGPS = null, lingkaranGPS = null;
 
   function cariGPS() {
